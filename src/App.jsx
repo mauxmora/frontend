@@ -1,17 +1,21 @@
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
 import { SignedIn, SignedOut, RedirectToSignIn, UserButton, useAuth, useOrganization, useOrganizationList } from '@clerk/clerk-react';
-import { useEffect } from 'react';
+
 import VehicleForm from './components/VehicleForm';
 import Dashboard from './pages/Dashboard';
-import { LayoutDashboard, PlusCircle, Car, Settings, Menu, BarChart3, Building2 } from 'lucide-react';
-import { setClerkTokenGetter } from './lib/api';
+import OrganizationSettings from './pages/OrganizationSettings';
+import { LayoutDashboard, PlusCircle, Car, Settings, Menu, BarChart3, Building2, Building, Wrench } from 'lucide-react';
+import { Toaster } from 'react-hot-toast';
+import { setClerkTokenGetter, setClerkOrgGetter } from './lib/api';
 
 // Registers the Clerk getToken function globally so api.js can use it
 const ClerkTokenProvider = () => {
-    const { getToken } = useAuth();
+    const { getToken, orgId } = useAuth();
     useEffect(() => {
         setClerkTokenGetter(getToken);
-    }, [getToken]);
+        setClerkOrgGetter(() => orgId);
+    }, [getToken, orgId]);
     return null;
 };
 
@@ -46,12 +50,55 @@ const OrgBadge = () => {
 
     return (
         <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200" title={organization.id}>
-            <Building2 size={14} className="text-indigo-600" />
+            {organization.imageUrl ? (
+                <img src={organization.imageUrl} alt={organization.name} className="w-4 h-4 rounded-sm object-cover" />
+            ) : (
+                <Building2 size={14} className="text-indigo-600" />
+            )}
             <span className="text-xs font-semibold text-indigo-800">{organization.name}</span>
         </div>
     );
 };
-
+// Wrapper protector de rutas según el Cargo Virtual
+const RoleProtect = ({ allowedCargos, children }) => {
+    const { membership, isLoaded } = useOrganization();
+    
+    if (!isLoaded) {
+        return (
+            <div className="flex h-[60vh] items-center justify-center">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+            </div>
+        );
+    }
+    
+    // Si no hay membership regresamos al index
+    if (!membership) return <Navigate to="/" replace />;
+    
+    const cargo = membership.publicMetadata?.cargo;
+    const isAdmin = membership.role === 'org:admin' || cargo === 'ADMIN';
+    
+    // Los admins globales siempre tienen acceso full bypass
+    if (isAdmin) return children;
+    
+    // Verificamos si el cargo actual está dentro de los permitidos
+    if (allowedCargos && allowedCargos.includes(cargo)) {
+        return children;
+    }
+    
+    // UI de Rechazo (No autorizado) si entra forzado por URL
+    return (
+        <div className="flex flex-col items-center justify-center h-[60vh] text-center border-2 border-dashed border-gray-200 rounded-xl bg-gray-50/50 p-8">
+            <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mb-4 shadow-sm">
+                <span className="text-2xl font-bold">!</span>
+            </div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-2">Acceso Restringido</h2>
+            <p className="text-gray-500 max-w-md mx-auto mb-6">Tu cargo actual ({cargo || 'Ninguno'}) no cuenta con los permisos necesarios para ver o utilizar esta función.</p>
+            <Link to="/" className="bg-indigo-600 outline-none text-white px-6 py-2 rounded-lg font-medium hover:bg-indigo-700 transition-colors">
+                Volver al Dashboard
+            </Link>
+        </div>
+    );
+};
 
 const SidebarItem = ({ icon: Icon, label, path }) => {
     const location = useLocation();
@@ -69,6 +116,11 @@ const SidebarItem = ({ icon: Icon, label, path }) => {
 };
 
 const Layout = ({ children }) => {
+    // Verificar rol de admin y cargo para condicionar opciones en el Sidebar
+    const { membership } = useOrganization();
+    const isAdmin = membership?.role === 'org:admin' || membership?.publicMetadata?.cargo === 'ADMIN';
+    const cargo = membership?.publicMetadata?.cargo;
+
     return (
         <div className="flex h-screen bg-gray-50/50">
             {/* Sidebar */}
@@ -81,10 +133,26 @@ const Layout = ({ children }) => {
                 </div>
 
                 <nav className="flex-1 p-4 space-y-2 mt-4">
+                    <div className="px-4 py-2 mt-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Sección Operativa</div>
                     <SidebarItem icon={LayoutDashboard} label="Dashboard" path="/" />
                     <SidebarItem icon={Car} label="Flota" path="/flota" />
-                    <SidebarItem icon={PlusCircle} label="Nueva Unidad" path="/vehiculos/nuevo" />
+                    {/* Operadores y administradores pueden añadir nueva unidad */}
+                    {(isAdmin || cargo === 'OPERADOR') && (
+                        <SidebarItem icon={PlusCircle} label="Nueva Unidad" path="/vehiculos/nuevo" />
+                    )}
                     <SidebarItem icon={BarChart3} label="Reportes" path="/reportes" />
+                    
+                    {/* Taller/Mantenimiento visible para ADMIN y MECANICO */}
+                    {(isAdmin || cargo === 'MECANICO') && (
+                        <SidebarItem icon={Wrench} label="Taller / Mantenimiento" path="/taller" />
+                    )}
+                    
+                    {isAdmin && (
+                        <>
+                            <div className="px-4 py-2 mt-6 text-xs font-semibold text-gray-400 uppercase tracking-wider">Sección de Administración</div>
+                            <SidebarItem icon={Building} label="Configuración de Empresa" path="/admin/empresa" />
+                        </>
+                    )}
                     <SidebarItem icon={Settings} label="Configuración" path="/config" />
                 </nav>
             </aside>
@@ -121,6 +189,7 @@ const Layout = ({ children }) => {
 function App() {
     return (
         <Router>
+            <Toaster position="top-right" />
             <Routes>
                 {/* All protected routes */}
                 <Route path="/*" element={
@@ -131,7 +200,16 @@ function App() {
                             <Layout>
                                 <Routes>
                                     <Route path="/" element={<Dashboard />} />
-                                    <Route path="/vehiculos/nuevo" element={<VehicleForm />} />
+                                    <Route path="/vehiculos/nuevo" element={
+                                        <RoleProtect allowedCargos={['OPERADOR']}>
+                                            <VehicleForm />
+                                        </RoleProtect>
+                                    } />
+                                    <Route path="/admin/empresa" element={
+                                        <RoleProtect allowedCargos={[]}>
+                                            <OrganizationSettings />
+                                        </RoleProtect>
+                                    } />
                                     {/* Add more routes as needed */}
                                 </Routes>
                             </Layout>

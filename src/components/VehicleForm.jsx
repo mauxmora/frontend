@@ -11,7 +11,6 @@ import { Car, CheckCircle2, AlertCircle, ArrowLeft } from "lucide-react";
 import { Link, useNavigate } from 'react-router-dom';
 
 const schema = yup.object({
-    id: yup.string().required('El ID es obligatorio'),
     plate: yup.string().required('La placa es obligatoria'),
     make: yup.string().required('La marca es obligatoria'),
     model: yup.string().required('El modelo es obligatorio'),
@@ -77,15 +76,6 @@ const VehicleForm = () => {
                                 {errors.plate && <p className="text-red-500 text-xs flex items-center gap-1"><AlertCircle size={12} /> {errors.plate.message}</p>}
                             </div>
 
-                            <div className="space-y-2">
-                                <label className="text-sm font-semibold text-gray-700">ID Unidad <span className="text-red-500">*</span></label>
-                                <Input
-                                    {...register("id")}
-                                    placeholder="Ej: v1, mx1"
-                                    className={errors.id ? 'border-red-500 focus-visible:ring-red-500' : 'bg-gray-50/50 border-gray-200'}
-                                />
-                                {errors.id && <p className="text-red-500 text-xs flex items-center gap-1"><AlertCircle size={12} /> {errors.id.message}</p>}
-                            </div>
 
                             <div className="space-y-2">
                                 <label className="text-sm font-semibold text-gray-700">Alias</label>
@@ -132,6 +122,29 @@ const VehicleForm = () => {
                                     className={errors.currentMileage ? 'border-red-500 focus-visible:ring-red-500' : 'bg-gray-50/50 border-gray-200'}
                                 />
                                 {errors.currentMileage && <p className="text-red-500 text-xs flex items-center gap-1"><AlertCircle size={12} /> {errors.currentMileage.message}</p>}
+                            </div>
+                        </div>
+
+                        {/* Nueva sección: Datos Técnicos Extendidos */}
+                        <div className="pt-4 mt-2 border-t border-gray-100">
+                            <h3 className="text-sm font-bold text-gray-800 mb-4">Datos Técnicos Extendidos</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-semibold text-gray-700">Color</label>
+                                    <Input {...register("color")} placeholder="Ej: Blanco, Rojo" className="bg-gray-50/50 border-gray-200" />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-semibold text-gray-700">Tipo de Combustible</label>
+                                    <Input {...register("fuelType")} placeholder="Ej: Diésel, Gasolina" className="bg-gray-50/50 border-gray-200" />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-semibold text-gray-700">Número de Motor</label>
+                                    <Input {...register("engineNumber")} placeholder="Ej: 1KD-FTV" className="bg-gray-50/50 border-gray-200" />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-semibold text-gray-700">VIN / Chasis</label>
+                                    <Input {...register("vin")} placeholder="Ej: JSA12345..." className="bg-gray-50/50 border-gray-200" />
+                                </div>
                             </div>
                         </div>
 
